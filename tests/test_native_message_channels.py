@@ -64,6 +64,7 @@ async def test_keyed_inbound_routing_preserves_slots_after_bad_key():
     coord = PipelineCoordinator(cfg)
     coord._setup_channel_keys()
     coord._node_repo = MagicMock()
+    coord._packet_repo = MagicMock()
     crypto = coord._crypto
     builder = MeshtasticPacketBuilder(crypto)
     decoder = coord._router.meshtastic_decoder

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from src.api.auth.dependencies import require_admin
 from src.api.auth.jwt_session import SessionClaims
 from src.api.message_name_resolver import MessageNameResolver
+from src.api.message_path_info import MessagePathInfo
 from src.config import AppConfig
 from src.decode.crypto_service import CryptoService
 from src.storage.message_repository import (
@@ -38,6 +39,7 @@ _meshcore_tx: MeshCoreTxClient | None = None
 _config: AppConfig | None = None
 _name_resolver: MessageNameResolver | None = None
 _packet_repo: PacketRepository | None = None
+_path_info: MessagePathInfo | None = None
 
 
 def init_routes(
@@ -49,6 +51,7 @@ def init_routes(
     packet_repo: PacketRepository | None = None,
 ) -> None:
     global _tx_service, _message_repo, _node_repo, _meshcore_tx, _config, _name_resolver, _packet_repo
+    global _path_info
     _tx_service = tx_service
     _message_repo = message_repo
     _node_repo = node_repo
@@ -56,6 +59,10 @@ def init_routes(
     _config = config
     _name_resolver = MessageNameResolver(node_repo, meshcore_tx, packet_repo)
     _packet_repo = packet_repo
+    _path_info = (
+        MessagePathInfo(packet_repo, node_repo, config)
+        if packet_repo and node_repo and config else None
+    )
 
 
 class SendRequest(BaseModel):
@@ -414,10 +421,13 @@ async def _enrich_conversations(conversations: list[dict]) -> list[dict]:
 async def _enrich_messages(messages: list[dict]) -> list[dict]:
     if _name_resolver is None or not messages:
         return messages
-    return [
+    enriched = [
         await _name_resolver.apply_to_message_dict(msg)
         for msg in messages
     ]
+    if _path_info is not None:
+        await _path_info.add_to(enriched)
+    return enriched
 
 
 @router.get("/{message_id}/packet")

@@ -269,6 +269,8 @@ class MessagingPanel {
                 };
                 if (data.rssi != null) msg.rssi = data.rssi;
                 if (data.snr != null) msg.snr = data.snr;
+                if (data.hops != null) msg.hops = data.hops;
+                if (data.distance_km != null) msg.distance_km = data.distance_km;
                 const away = window.sidebar._router.currentRoute() !== 'messages';
                 this._chat.addMessage(msg, away || this._chat.atBottom());
                 if (away) this._followOnReturn = true;
@@ -282,7 +284,7 @@ class MessagingPanel {
         window.concentratorWS.on('message_updated', (data) => {
             if (this._activeConvo && data.node_id === this._activeConvo.node_id) {
                 this._chat.updateBubbleSignal(
-                    data.packet_id, data.rssi, data.snr, data.rx_count
+                    data.packet_id, data.rssi, data.snr, data.rx_count, data
                 );
             }
         });

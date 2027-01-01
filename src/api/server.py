@@ -1210,10 +1210,12 @@ def _setup_message_interception(
     MeshCore DMs use destination_id='self' to indicate they're for us.
     """
     from src.api.message_name_resolver import MessageNameResolver
+    from src.api.message_path_info import MessagePathInfo
     from src.models.packet import PacketType, Protocol
     from src.api.message_routing import build_our_meshtastic_node_ids
 
     name_resolver = MessageNameResolver(coord.node_repo, meshcore_tx)
+    path_info = MessagePathInfo(coord.packet_repo, coord.node_repo, config)
 
     md_source = (
         _find_meshtasticd_source(coord)
@@ -1492,13 +1494,16 @@ def _setup_message_interception(
                     "SELECT rx_count, rssi, snr FROM messages WHERE id=?",
                     (row_id,),
                 )
-                await ws_manager.broadcast("message_updated", {
+                update = {
                     "packet_id": packet.packet_id or "",
+                    "protocol": packet.protocol.value,
                     "node_id": node_id,
                     "rx_count": row["rx_count"] if row else 2,
                     "rssi": round(row["rssi"], 1) if row and row["rssi"] else None,
                     "snr": round(row["snr"], 1) if row and row["snr"] else None,
-                })
+                }
+                await path_info.add_to([update])
+                await ws_manager.broadcast("message_updated", update)
             else:
                 ws_name_lookup = (
                     (packet.source_id or "")
@@ -1525,6 +1530,7 @@ def _setup_message_interception(
                     ws_payload["rssi"] = round(rssi, 1)
                 if snr is not None:
                     ws_payload["snr"] = round(snr, 1)
+                await path_info.add_to([ws_payload])
                 await ws_manager.broadcast("message_received", ws_payload)
 
         try:
