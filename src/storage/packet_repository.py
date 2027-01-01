@@ -121,6 +121,28 @@ class PacketRepository:
         )
         return row["source_id"] if row else ""
 
+    async def get_text_packets(
+        self, packet_ids: list[str]
+    ) -> dict[tuple[str, str], Packet]:
+        """Strongest stored copy of each text packet, by (packet_id, protocol)."""
+        ids = list(dict.fromkeys(packet_ids))
+        found: dict[tuple[str, str], Packet] = {}
+        # Stay below SQLite's bound-variable limit on older builds.
+        for start in range(0, len(ids), 500):
+            chunk = ids[start:start + 500]
+            marks = ",".join("?" * len(chunk))
+            rows = await self._db.fetch_all(
+                f"""SELECT * FROM packets
+                    WHERE packet_id IN ({marks}) AND packet_type = 'text'
+                    ORDER BY rssi IS NULL, rssi DESC, id""",  # nosec B608
+                tuple(chunk),
+            )
+            for row in rows:
+                key = (row["packet_id"], row["protocol"])
+                if key not in found:
+                    found[key] = self._row_to_packet(row)
+        return found
+
     async def get_by_source(
         self, source_id: str, limit: int = 100
     ) -> list[Packet]:

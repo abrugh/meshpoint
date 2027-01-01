@@ -172,7 +172,7 @@ class MessagingChat {
             && Number.isInteger(msg.heard_repeats) && msg.heard_repeats >= 0) {
             repeat = ` · <button type="button" class="msg-heard" aria-haspopup="dialog" aria-expanded="false" aria-label="Heard ${msg.heard_repeats} repeat${msg.heard_repeats === 1 ? '' : 's'}. Show heard paths">Heard ${msg.heard_repeats} repeat${msg.heard_repeats === 1 ? '' : 's'}</button>`;
         }
-        return `${time}${status ? ' · ' + this._esc(status) : ''}${repeat}${this._buildSignalHtml(msg)}`;
+        return `${time}${status ? ' · ' + this._esc(status) : ''}${repeat}${this._buildPathHtml(msg)}${this._buildSignalHtml(msg)}`;
     }
 
     clear() {
@@ -629,7 +629,21 @@ class MessagingChat {
         return bubble;
     }
 
-    updateBubbleSignal(packetId, rssi, snr, rxCount) {
+    /** Hops taken and distance to the sender, when known. */
+    _buildPathHtml(msg) {
+        if (msg.direction === 'sent') return '';
+        const parts = [];
+        if (Number.isInteger(msg.hops) && msg.hops >= 0) {
+            parts.push(msg.hops === 0 ? 'Direct' : `${msg.hops} hop${msg.hops === 1 ? '' : 's'}`);
+        }
+        const distance = window.MeshpointDisplayUnits?.formatDistanceKm(msg.distance_km);
+        if (distance) {
+            parts.push(`<span title="From the sender's last shared position, which may be approximate">${distance}</span>`);
+        }
+        return parts.length ? `<span class="msg-path"> · ${parts.join(' · ')}</span>` : '';
+    }
+
+    updateBubbleSignal(packetId, rssi, snr, rxCount, path = {}) {
         const bubble = this._messagesEl.querySelector(`[data-pkt-id="${packetId}"]`);
         if (!bubble) return;
 
@@ -642,7 +656,13 @@ class MessagingChat {
         if (rx) rx.remove();
 
         const fakeMsg = { direction: 'received', rssi, snr, rx_count: rxCount };
-        meta.insertAdjacentHTML('beforeend', this._buildSignalHtml(fakeMsg));
+        // A stronger copy may have taken a different route.
+        if (path.hops != null || path.distance_km != null) {
+            meta.querySelector('.msg-path')?.remove();
+            fakeMsg.hops = path.hops;
+            fakeMsg.distance_km = path.distance_km;
+        }
+        meta.insertAdjacentHTML('beforeend', this._buildPathHtml(fakeMsg) + this._buildSignalHtml(fakeMsg));
     }
 
     _buildSignalHtml(msg) {
