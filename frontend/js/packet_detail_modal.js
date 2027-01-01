@@ -1,6 +1,6 @@
 /**
- * Modal breakdown of a single packet from the live WebSocket feed.
- * Reads only the in-memory packet object — no extra API calls.
+ * Modal breakdown of a single packet from the live feed or chat history.
+ * Reads only the packet object it is given — no extra API calls.
  */
 class PacketDetailModal {
     constructor() {

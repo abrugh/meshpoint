@@ -37,6 +37,7 @@ _node_repo = None
 _meshcore_tx: MeshCoreTxClient | None = None
 _config: AppConfig | None = None
 _name_resolver: MessageNameResolver | None = None
+_packet_repo: PacketRepository | None = None
 
 
 def init_routes(
@@ -47,13 +48,14 @@ def init_routes(
     config: AppConfig | None = None,
     packet_repo: PacketRepository | None = None,
 ) -> None:
-    global _tx_service, _message_repo, _node_repo, _meshcore_tx, _config, _name_resolver
+    global _tx_service, _message_repo, _node_repo, _meshcore_tx, _config, _name_resolver, _packet_repo
     _tx_service = tx_service
     _message_repo = message_repo
     _node_repo = node_repo
     _meshcore_tx = meshcore_tx
     _config = config
     _name_resolver = MessageNameResolver(node_repo, meshcore_tx, packet_repo)
+    _packet_repo = packet_repo
 
 
 class SendRequest(BaseModel):
@@ -416,6 +418,21 @@ async def _enrich_messages(messages: list[dict]) -> list[dict]:
         await _name_resolver.apply_to_message_dict(msg)
         for msg in messages
     ]
+
+
+@router.get("/{message_id}/packet")
+async def get_message_packet(message_id: int):
+    """Stored radio packet behind a received chat message."""
+    if _message_repo is None or _packet_repo is None:
+        raise HTTPException(503, "Message storage not available")
+    message = await _message_repo.get_message(message_id)
+    if message is None or message.direction == "sent":
+        raise HTTPException(404, "Received message not found")
+    packet = await _packet_repo.get_text_packet(message.packet_id, message.protocol)
+    if packet is None:
+        # Packets have their own retention limit, so old messages outlive them.
+        raise HTTPException(404, "Packet details are no longer stored")
+    return packet.to_dict()
 
 
 @router.get("/{message_id}/heard-paths")

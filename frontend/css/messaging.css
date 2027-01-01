@@ -956,6 +956,21 @@
 
 
 /* Heard-path detail stays outside the scrolling chat, anchored to its count. */
+.msg-bubble:has(.msg-info) { cursor: pointer; }
+.msg-bubble:has(.msg-info) .msg-bubble__text { cursor: text; }
+.msg-info {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 3px 0;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+.msg-info:hover { text-decoration-style: solid; }
+.msg-info:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: var(--radius-sm); }
+.msg-info-error { font-size: 11px; margin-top: 4px; opacity: 0.85; }
 .msg-heard {
     font: inherit;
     color: inherit;
@@ -1010,4 +1025,4 @@
 .msg-paths__signal small { font-size: 11px; font-weight: 400; color: var(--text-secondary); }
 .msg-paths footer { padding: 8px 14px; margin-top: 0; border-top: 1px solid var(--msg-border); color: var(--text-secondary); font-size: 11px; }
 .msg-paths__empty { margin: 4px 0 16px; color: var(--text-secondary); }
-@media (pointer: coarse) { .msg-heard { min-height: 32px; } .msg-paths__close { width: 44px; height: 44px; } }
+@media (pointer: coarse) { .msg-heard, .msg-info { min-height: 32px; } .msg-paths__close { width: 44px; height: 44px; } }

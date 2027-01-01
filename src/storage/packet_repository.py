@@ -121,6 +121,18 @@ class PacketRepository:
         )
         return row["source_id"] if row else ""
 
+    async def get_text_packet(self, packet_id: str, protocol: str) -> Packet | None:
+        """Strongest stored copy of a text packet, matching the chat signal."""
+        if not packet_id:
+            return None
+        row = await self._db.fetch_one(
+            """SELECT * FROM packets
+               WHERE packet_id = ? AND protocol = ? AND packet_type = 'text'
+               ORDER BY rssi IS NULL, rssi DESC, id LIMIT 1""",
+            (packet_id, protocol),
+        )
+        return self._row_to_packet(row) if row else None
+
     async def get_by_source(
         self, source_id: str, limit: int = 100
     ) -> list[Packet]:
