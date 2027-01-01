@@ -282,6 +282,12 @@ class MessageRepository:
         messages.reverse()
         return messages
 
+    async def get_message(self, row_id: int) -> Message | None:
+        row = await self._db.fetch_one(
+            "SELECT * FROM messages WHERE id = ?", (row_id,)
+        )
+        return self._row_to_message(row) if row else None
+
     async def get_channel_messages(
         self, protocol: str, channel: int = 0, limit: int = 50
     ) -> list[Message]:

@@ -172,7 +172,51 @@ class MessagingChat {
             && Number.isInteger(msg.heard_repeats) && msg.heard_repeats >= 0) {
             repeat = ` · <button type="button" class="msg-heard" aria-haspopup="dialog" aria-expanded="false" aria-label="Heard ${msg.heard_repeats} repeat${msg.heard_repeats === 1 ? '' : 's'}. Show heard paths">Heard ${msg.heard_repeats} repeat${msg.heard_repeats === 1 ? '' : 's'}</button>`;
         }
-        return `${time}${status ? ' · ' + this._esc(status) : ''}${repeat}${this._buildSignalHtml(msg)}`;
+        // The time doubles as the keyboard target; tapping the bubble also works.
+        const timeHtml = time && this._hasPacketDetails(msg)
+            ? `<button type="button" class="msg-info" aria-haspopup="dialog" aria-label="${time}. Show packet details">${time}</button>`
+            : time;
+        return `${timeHtml}${status ? ' · ' + this._esc(status) : ''}${repeat}${this._buildSignalHtml(msg)}`;
+    }
+
+    _hasPacketDetails(msg) {
+        return msg.direction !== 'sent' && !!msg.packet_id;
+    }
+
+    async _openPacketDetails(bubble) {
+        const msg = this._messages.find(item => String(item.id) === bubble.dataset.msgId);
+        if (!msg || !this._hasPacketDetails(msg) || !window.PacketDetailModal) return;
+        const generation = this._generation;
+        const request = this._packetRequest = (this._packetRequest || 0) + 1;
+        let packet = null;
+        let error = 'Could not load packet details';
+        try {
+            const res = await fetch(`/api/messages/${encodeURIComponent(msg.id)}/packet`);
+            if (res.ok) packet = await res.json();
+            else if (res.status === 404) error = 'Packet details are no longer stored';
+        } catch (e) {
+            console.error('Failed to load packet details:', e);
+        }
+        if (generation !== this._generation || request !== this._packetRequest) return;
+        bubble.querySelector('.msg-info-error')?.remove();
+        if (!packet) {
+            const note = document.createElement('div');
+            note.className = 'msg-info-error';
+            note.setAttribute('role', 'status');
+            note.textContent = error;
+            bubble.appendChild(note);
+            return;
+        }
+        window.PacketDetailModal.show(packet, {
+            formatNodeId: id => this._packetNodeLabel(id, packet, msg),
+            onClose: () => bubble.querySelector('.msg-info')?.focus({ preventScroll: true }),
+        });
+    }
+
+    _packetNodeLabel(id, packet, msg) {
+        if (id === packet.source_id && msg.node_name) return msg.node_name;
+        if (['ffffffff', 'ffff', 'broadcast'].includes(id)) return 'Everyone';
+        return id || 'n/a';
     }
 
     clear() {
@@ -406,8 +450,15 @@ class MessagingChat {
 
         this._messagesEl.addEventListener('click', (e) => {
             const el = e.target.closest('.msg-bubble__sender[data-node-id]');
-            if (!el || !window.nodeDrawer) return;
-            window.nodeDrawer.open({ node_id: el.dataset.nodeId });
+            if (el) {
+                window.nodeDrawer?.open({ node_id: el.dataset.nodeId });
+                return;
+            }
+            const bubble = e.target.closest('.msg-bubble[data-msg-id]');
+            // Leave text selection and the heard-paths button alone.
+            if (!bubble || e.target.closest('.msg-heard')) return;
+            if (!e.target.closest('.msg-info') && !window.getSelection().isCollapsed) return;
+            this._openPacketDetails(bubble);
         });
     }
 
