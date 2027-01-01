@@ -91,6 +91,33 @@ class NodeRepository:
             return None
         return self._row_to_node(row)
 
+    async def get_relay_candidates(self, relay_byte: int, sender_id: str) -> list[Node]:
+        """Meshtastic nodes that could be the last relay behind a relay byte.
+
+        Packets carry only the last byte of the relaying node's ID. The relay
+        was in radio range, so nodes heard directly win over the others.
+        """
+        # Firmware sends 0xFF for IDs ending in 00, because 0 means "not set".
+        suffixes = ("ff", "00") if relay_byte == 0xFF else (f"{relay_byte:02x}",) * 2
+        rows = await self._db.fetch_all(
+            """
+            SELECT n.*, EXISTS (
+                SELECT 1 FROM packets p
+                WHERE p.source_id = n.node_id AND p.protocol = 'meshtastic'
+                  AND p.via_mqtt = 0 AND p.hop_start > 0
+                  AND p.hop_limit = p.hop_start
+            ) AS heard_directly
+            FROM nodes n
+            WHERE n.protocol = 'meshtastic'
+              AND lower(substr(n.node_id, -2)) IN (?, ?)
+              AND n.node_id != ? AND COALESCE(n.role, '') != 'CLIENT_MUTE'
+            ORDER BY n.last_heard DESC
+            """,
+            (*suffixes, sender_id),
+        )
+        direct = [row for row in rows if row["heard_directly"]]
+        return [self._row_to_node(row) for row in direct or rows]
+
     async def enrich_meshcore_contact(
         self, public_key: str, name: str | None,
         position: tuple[float, float] | None,

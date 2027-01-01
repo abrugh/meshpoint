@@ -207,8 +207,10 @@ class MessagingChat {
             bubble.appendChild(note);
             return;
         }
+        const canTrace = packet.protocol === 'meshtastic' && !!this.canTraceroute?.(packet.source_id);
         window.PacketDetailModal.show(packet, {
             formatNodeId: id => this._packetNodeLabel(id, packet, msg),
+            onTraceroute: canTrace ? () => this.onTraceroute(packet.source_id, packet.hop_count) : null,
             onClose: () => bubble.querySelector('.msg-info')?.focus({ preventScroll: true }),
         });
     }
@@ -680,12 +682,15 @@ class MessagingChat {
         return bubble;
     }
 
-    /** Hops taken and distance to the sender, when known. */
+    /** Hops taken, likely last relay and distance to the sender, when known. */
     _buildPathHtml(msg) {
         if (msg.direction === 'sent') return '';
         const parts = [];
         if (Number.isInteger(msg.hops) && msg.hops >= 0) {
             parts.push(msg.hops === 0 ? 'Direct' : `${msg.hops} hop${msg.hops === 1 ? '' : 's'}`);
+        }
+        if (msg.via) {
+            parts.push(`<span title="Likely the last relay before us. Packets carry only part of its ID">via ${this._esc(msg.via)}</span>`);
         }
         const distance = window.MeshpointDisplayUnits?.formatDistanceKm(msg.distance_km);
         if (distance) {
@@ -711,6 +716,7 @@ class MessagingChat {
         if (path.hops != null || path.distance_km != null) {
             meta.querySelector('.msg-path')?.remove();
             fakeMsg.hops = path.hops;
+            fakeMsg.via = path.via;
             fakeMsg.distance_km = path.distance_km;
         }
         meta.insertAdjacentHTML('beforeend', this._buildPathHtml(fakeMsg) + this._buildSignalHtml(fakeMsg));

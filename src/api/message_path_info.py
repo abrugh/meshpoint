@@ -1,4 +1,4 @@
-"""Adds hop count and sender distance to received chat messages."""
+"""Adds hop count, last relay and sender distance to received chat messages."""
 
 from __future__ import annotations
 
@@ -30,6 +30,16 @@ def packet_hops(packet: Packet) -> int | None:
     return None
 
 
+def _was_relayed(packet: Packet) -> bool:
+    """Whether the packet names a radio relay other than its sender."""
+    return bool(
+        packet.protocol == Protocol.MESHTASTIC
+        and packet.relay_node
+        and packet_hops(packet)
+        and not packet.via_mqtt
+    )
+
+
 class MessagePathInfo:
     def __init__(
         self,
@@ -42,7 +52,9 @@ class MessagePathInfo:
         self._config = config
 
     async def add_to(self, messages: list[dict[str, Any]]) -> None:
-        """Set ``hops`` and ``distance_km`` in place where they are known.
+        """Set ``hops``, ``via`` and ``distance_km`` in place where known.
+
+        ``via`` names the last relay, only when a single node fits.
 
         Distance uses the sender's last shared position, so it can be
         approximate or out of date. A failed lookup only loses these extras,
@@ -51,7 +63,7 @@ class MessagePathInfo:
         try:
             await self._add_to(messages)
         except Exception:
-            logger.warning("Could not add hops and distance", exc_info=True)
+            logger.warning("Could not add message path details", exc_info=True)
 
     async def _add_to(self, messages: list[dict[str, Any]]) -> None:
         received = [
@@ -62,6 +74,7 @@ class MessagePathInfo:
             [m["packet_id"] for m in received]
         )
         distances: dict[str, float | None] = {}
+        relays: dict[tuple[int, str], list[str]] = {}
         for message in received:
             packet = packets.get((message["packet_id"], message.get("protocol")))
             if packet is None:
@@ -70,10 +83,25 @@ class MessagePathInfo:
             if hops is not None:
                 message["hops"] = hops
             sender = packet.source_id
+            if _was_relayed(packet):
+                relay = (packet.relay_node, sender)
+                if relay not in relays:
+                    relays[relay] = await self.relay_names(packet)
+                if len(relays[relay]) == 1:
+                    message["via"] = relays[relay][0]
             if sender not in distances:
                 distances[sender] = await self._distance_km(sender)
             if distances[sender] is not None:
                 message["distance_km"] = distances[sender]
+
+    async def relay_names(self, packet: Packet) -> list[str]:
+        """Names of the nodes that could have relayed this copy to us last."""
+        if not _was_relayed(packet):
+            return []
+        nodes = await self._node_repo.get_relay_candidates(
+            packet.relay_node, packet.source_id
+        )
+        return [n.long_name or n.short_name or f"!{n.node_id}" for n in nodes]
 
     async def _distance_km(self, node_id: str) -> float | None:
         device = self._config.device

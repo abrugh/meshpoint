@@ -270,6 +270,7 @@ class MessagingPanel {
                 if (data.rssi != null) msg.rssi = data.rssi;
                 if (data.snr != null) msg.snr = data.snr;
                 if (data.hops != null) msg.hops = data.hops;
+                if (data.via) msg.via = data.via;
                 if (data.distance_km != null) msg.distance_km = data.distance_km;
                 const away = window.sidebar._router.currentRoute() !== 'messages';
                 this._chat.addMessage(msg, away || this._chat.atBottom());

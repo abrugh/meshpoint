@@ -252,7 +252,7 @@ class NodeCards {
         this._render();
     }
 
-    async _runTraceroute(destination) {
+    async _runTraceroute(destination, hopLimit = 3) {
         if (this._traceRunning || !this._tracerouteEnabled || this._isLocal({node_id: destination})) return;
         this._traceRunning = true;
         const dialog = document.createElement('dialog');
@@ -308,7 +308,7 @@ class NodeCards {
                 const option = document.createElement('option');
                 option.value = i;
                 option.textContent = i === 0 ? 'Direct only (0 hops)' : i + (i === 1 ? ' hop' : ' hops');
-                option.selected = i === 3;
+                option.selected = i === hopLimit;
                 hops.appendChild(option);
             }
             const send = document.createElement('button');

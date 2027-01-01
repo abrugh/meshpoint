@@ -52,6 +52,11 @@ test('selected channel sends and only correlated RF response completes', async (
     assert.equal(f.shown(), reply);
     assert.ok(f.requests.some(url => url.endsWith('?channel=2&hop_limit=3')));
 });
+test('a requested hop limit is preselected', async () => {
+    const f = fixture([reply]);
+    await f.cards._runTraceroute('abcdef01', 5);
+    assert.ok(f.requests.some(url => url.endsWith('?channel=2&hop_limit=5')));
+});
 test('MQTT or stale replies time out', async () => {
     const f = fixture([{...reply, via_mqtt: true}, {...reply, timestamp: new Date(0).toISOString()}]);
     await f.cards._runTraceroute('abcdef01');

@@ -201,6 +201,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             nodeDrawer.refreshActions();
         };
         nodeCards.updateTransmitState(window.messagingPanel._txStatus?.meshtastic);
+        const chat = window.messagingPanel._chat;
+        chat.canTraceroute = id => nodeCards._tracerouteEnabled
+            && /^!?[0-9a-f]{8}$/i.test(id || '') && !nodeCards._isLocal({ node_id: id });
+        // Reach at least as far as the message travelled.
+        chat.onTraceroute = (id, hops) => nodeCards._runTraceroute(id, Math.min(7, Math.max(3, hops || 0)));
     }
 
     const backdrop = document.getElementById('node-backdrop');

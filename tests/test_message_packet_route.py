@@ -9,6 +9,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.api.routes import messages as messages_module
+from src.config import AppConfig
+from src.models.node import Node
 from src.models.packet import Packet, PacketType, Protocol, SignalMetrics
 from src.storage.database import DatabaseManager
 from src.storage.message_repository import MessageRepository
@@ -42,7 +44,8 @@ class TestMessagePacketRoute(unittest.TestCase):
         self.messages = MessageRepository(self.db)
         self.packets = PacketRepository(self.db)
         messages_module.init_routes(
-            None, self.messages, NodeRepository(self.db), packet_repo=self.packets
+            None, self.messages, NodeRepository(self.db),
+            config=AppConfig(), packet_repo=self.packets
         )
         app = FastAPI()
         app.include_router(messages_module.router)
@@ -68,6 +71,13 @@ class TestMessagePacketRoute(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["hop_count"], 2)
         self.assertEqual(res.json()["signal"]["rssi"], -90)
+
+    def test_lists_nodes_that_could_be_the_last_relay(self):
+        _run(NodeRepository(self.db).upsert(Node(
+            node_id="7d8b9804", protocol="meshtastic", long_name="Roof")))
+        _run(self.packets.insert(_packet(-90, 3, relay_node=4)))
+        res = self.client.get(f"/api/messages/{self._receive()}/packet")
+        self.assertEqual(res.json()["relay_names"], ["Roof"])
 
     def test_404_when_packet_was_cleaned_up(self):
         res = self.client.get(f"/api/messages/{self._receive()}/packet")

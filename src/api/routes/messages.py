@@ -442,7 +442,10 @@ async def get_message_packet(message_id: int):
     if packet is None:
         # Packets have their own retention limit, so old messages outlive them.
         raise HTTPException(404, "Packet details are no longer stored")
-    return packet.to_dict()
+    details = packet.to_dict()
+    if _path_info is not None:
+        details["relay_names"] = await _path_info.relay_names(packet)
+    return details
 
 
 @router.get("/{message_id}/heard-paths")

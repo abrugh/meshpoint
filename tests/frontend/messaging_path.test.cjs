@@ -25,6 +25,7 @@ test('shows hops and distance only when known', () => {
     assert.equal(show({ hops: 1, distance_km: 4 }), ' · 1 hop · 4 km');
     assert.equal(show({ hops: 3 }), ' · 3 hops');
     assert.equal(show({ distance_km: 0 }), ' · 0 km');
+    assert.equal(show({ hops: 2, via: 'Roof', distance_km: 4 }), ' · 2 hops · via Roof · 4 km');
     assert.equal(show({}), '');
     assert.equal(show({ direction: 'sent', hops: 2 }), '');
 });
@@ -44,4 +45,10 @@ test('a stronger copy replaces the route and an update without one keeps it', ()
     view.updateBubbleSignal('abc', -80, 5, 3, {});
     assert.equal(removed, 1);
     assert.doesNotMatch(added, /msg-path/);
+});
+
+test('relay names are escaped', () => {
+    const view = chat();
+    view._esc = () => 'ESCAPED';
+    assert.match(view._buildPathHtml({ direction: 'received', hops: 1, via: '<b>' }), /via ESCAPED</);
 });

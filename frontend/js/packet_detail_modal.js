@@ -12,7 +12,7 @@ class PacketDetailModal {
 
     /**
      * @param {object} packet — WebSocket packet payload
-     * @param {{ formatNodeId?: function, onClose?: function, selectedRow?: HTMLElement }} opts
+     * @param {{ formatNodeId?: function, onClose?: function, onTraceroute?: function, selectedRow?: HTMLElement }} opts
      */
     show(packet, opts = {}) {
         this.close({ skipCallback: true });
@@ -53,6 +53,18 @@ class PacketDetailModal {
         }
         body.appendChild(this._buildLayer('Payload', this._payloadRows(packet)));
         body.appendChild(this._buildLayer('Capture', this._captureRows(packet)));
+
+        if (opts.onTraceroute) {
+            const trace = document.createElement('button');
+            trace.type = 'button';
+            trace.className = 'pdm-trace';
+            trace.textContent = 'Traceroute to sender';
+            trace.addEventListener('click', () => {
+                this.close();
+                opts.onTraceroute();
+            });
+            body.appendChild(trace);
+        }
 
         modal.querySelector('.pdm-modal__close').addEventListener('click', () => this.close());
         overlay.addEventListener('click', () => this.close());
@@ -259,6 +271,13 @@ class PacketDetailModal {
             rows.push({
                 key: 'Relay byte',
                 val: `0x${Number(packet.relay_node).toString(16).padStart(2, '0')}`,
+            });
+        }
+        if (packet.relay_names?.length) {
+            const names = packet.relay_names;
+            rows.push({
+                key: names.length === 1 ? 'Likely relay' : 'Possible relays',
+                val: names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : ''),
             });
         }
         if (packet.via_mqtt) {

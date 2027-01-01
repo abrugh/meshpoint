@@ -61,3 +61,20 @@ test('a reply that arrives after switching conversations is ignored', async () =
     await pending;
     assert.equal(shown.length, 0);
 });
+
+test('offers a traceroute to the sender only when it can run', async () => {
+    const packet = { source_id: '7d8b98a9', protocol: 'meshtastic', hop_count: 4 };
+    const open = async (canTraceroute, extra = {}) => {
+        const { view, bubble, shown } = chat(() => ({ ok: true, json: async () => ({ ...packet, ...extra }) }));
+        const calls = [];
+        Object.assign(view, { canTraceroute, onTraceroute: (...args) => calls.push(args) });
+        await view._openPacketDetails(bubble);
+        return { action: shown[0].opts.onTraceroute, calls };
+    };
+    const { action, calls } = await open(() => true);
+    action();
+    assert.deepEqual(calls, [['7d8b98a9', 4]]);
+    assert.equal((await open(() => false)).action, null);
+    assert.equal((await open(undefined)).action, null);
+    assert.equal((await open(() => true, { protocol: 'meshcore' })).action, null);
+});

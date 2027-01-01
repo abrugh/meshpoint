@@ -134,6 +134,29 @@
     margin: 0;
 }
 
+.pdm-trace {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.pdm-trace:hover {
+    border-color: var(--accent-cyan);
+}
+
+.pdm-trace:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 3px;
+}
+
 .pdm-expand {
     margin-top: 0.35rem;
     background: none;

@@ -98,6 +98,46 @@ class TestMessagePathInfo(unittest.TestCase):
                           {"packet_id": ""}, {"protocol": "meshcore"}):
             self.assertNotIn("hops", self._add(**overrides))
 
+    def _heard(self, node_id: str, name: str, direct: bool = False, **node) -> None:
+        _run(self.nodes.upsert(Node(
+            node_id=node_id, protocol="meshtastic", long_name=name, **node)))
+        if direct:
+            _run(self.packets.insert(_packet(
+                packet_id=node_id, source_id=node_id, hop_limit=5,
+                packet_type=PacketType.POSITION)))
+
+    def test_via_names_a_single_matching_relay(self):
+        _run(self.packets.insert(_packet(relay_node=0x04)))
+        self.assertNotIn("via", self._add())
+        self._heard("7d8b9804", "Roof")
+        self._heard("7d8b9805", "Other byte")
+        self._heard("7d8b9904", "Muted", direct=True, role="CLIENT_MUTE")
+        self.assertEqual(self._add()["via"], "Roof")
+
+    def test_via_prefers_nodes_heard_directly_and_skips_ties(self):
+        _run(self.packets.insert(_packet(relay_node=0x04)))
+        self._heard("7d8b9804", "Far")
+        self._heard("7d8b9904", "Near", direct=True)
+        self.assertEqual(self._add()["via"], "Near")
+        self._heard("7d8b9a04", "Also near", direct=True)
+        self.assertNotIn("via", self._add())
+        names = _run(self.info.relay_names(_packet(relay_node=0x04)))
+        self.assertCountEqual(names, ["Near", "Also near"])
+
+    def test_relay_byte_ff_also_means_an_id_ending_in_00(self):
+        self._heard("7d8b9800", "Zero")
+        self.assertEqual(
+            _run(self.info.relay_names(_packet(relay_node=0xFF))), ["Zero"])
+
+    def test_no_relay_for_direct_mqtt_unmarked_or_own_packets(self):
+        self._heard("7d8b9804", "Roof")
+        self._heard("7d8b98a9", "Sender")
+        for overrides in ({"relay_node": 4, "hop_limit": 5}, {"relay_node": 0},
+                          {"relay_node": 4, "via_mqtt": True}, {"relay_node": 0xA9},
+                          {"relay_node": 4, "protocol": Protocol.MESHCORE}):
+            self.assertEqual(
+                _run(self.info.relay_names(_packet(**overrides))), [])
+
     def test_failed_lookup_keeps_the_message(self):
         with patch.object(self.packets, "get_text_packets", side_effect=OSError), \
                 self.assertLogs("src.api.message_path_info", "WARNING"):
