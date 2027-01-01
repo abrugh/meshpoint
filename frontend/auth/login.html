@@ -39,12 +39,13 @@
             </div>
         </div>
 
-        <form class="auth-form" id="auth-form" novalidate>
+        <form class="auth-form" id="auth-form" method="post" novalidate>
             <div class="auth-input-wrap">
                 <input
                     type="text"
                     class="auth-input"
                     id="username-input"
+                    name="username"
                     placeholder="username"
                     autocomplete="username"
                     value="admin">
@@ -54,6 +55,7 @@
                     type="password"
                     class="auth-input"
                     id="password-input"
+                    name="password"
                     placeholder="admin password"
                     autocomplete="current-password"
                     autofocus>

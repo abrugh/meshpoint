@@ -63,6 +63,18 @@ class TestAuthPageServing(unittest.TestCase):
         self.assertIn("meshpoint reset-password", body)
         self.assertIn('data-auth-mode="login"', body)
 
+    def test_credential_fields_are_named_for_password_managers(self) -> None:
+        login = self.client.get("/login").text
+        self.assertIn('name="username"', login)
+        self.assertIn('name="password"', login)
+        self.assertIn('name="new-password"', self.client.get("/setup").text)
+
+    def test_named_credentials_never_fall_back_to_a_get_submit(self) -> None:
+        # Without method="post", a submit before auth.js loads would put the
+        # password in the URL.
+        for page in ("/login", "/setup"):
+            self.assertIn('id="auth-form" method="post"', self.client.get(page).text)
+
     def test_setup_page_does_not_leak_login_recovery_hint(self) -> None:
         body = self.client.get("/setup").text
         self.assertNotIn("meshpoint reset-password", body)
